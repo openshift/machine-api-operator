@@ -91,7 +91,8 @@ func TestMachineHealthCheckMetricsRegistered(t *testing.T) {
 
 func TestMachineCollectorEmitsExpectedMetricsAndCollectorUp(t *testing.T) {
 	g := NewWithT(t)
-
+	MachineCollectorUp.With(prometheus.Labels{"kind": "mapi_machine_items"}).Set(0)
+	MachineCollectorUp.With(prometheus.Labels{"kind": "mapi_machineset_items"}).Set(0)
 	creationTime := metav1.NewTime(time.Unix(1_700_000_000, 0))
 	machine := &machinev1.Machine{
 		ObjectMeta: metav1.ObjectMeta{
