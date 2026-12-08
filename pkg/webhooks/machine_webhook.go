@@ -2464,34 +2464,36 @@ func validateMachineConfigurations(providerSpec *machinev1.PowerVSMachineProvide
 		errs = append(errs, field.Required(parentPath, "providerSpec must be provided"))
 		return warnings, errs
 	}
+
+	// Negative values are invalid for every system type, so check them before the system type lookup.
+	if providerSpec.MemoryGiB < 0 {
+		errs = append(errs, field.Invalid(parentPath.Child("memoryGiB"), providerSpec.MemoryGiB, "memory value cannot be negative"))
+	}
+
+	processor, err := getPowerVSProcessorValue(providerSpec.Processors)
+	if err != nil {
+		errs = append(errs, field.InternalError(parentPath.Child("processor"), fmt.Errorf("error while getting processor vlaue %w", err)))
+	} else if processor < 0 {
+		errs = append(errs, field.Invalid(parentPath.Child("processor"), processor, "processor value cannot be negative"))
+	}
+
 	if val, found := powerVSMachineConfigurations[providerSpec.SystemType]; !found {
 		warnings = append(warnings, fmt.Sprintf("providerSpec.SystemType: %s is not known, Currently known system types are %s, %s and %s", providerSpec.SystemType, defaultPowerVSSysType, powerVSSystemTypeE980, powerVSSystemTypeE880))
 	} else {
 		if providerSpec.MemoryGiB > val.maxMemoryGiB {
 			errs = append(errs, field.Invalid(parentPath.Child("memoryGiB"), providerSpec.MemoryGiB, fmt.Sprintf("for %s systemtype the maximum supported memory value is %d", providerSpec.SystemType, val.maxMemoryGiB)))
-		}
-
-		if providerSpec.MemoryGiB < 0 {
-			errs = append(errs, field.Invalid(parentPath.Child("memoryGiB"), providerSpec.MemoryGiB, "memory value cannot be negative"))
-		} else if providerSpec.MemoryGiB < val.minMemoryGiB {
+		} else if providerSpec.MemoryGiB > 0 && providerSpec.MemoryGiB < val.minMemoryGiB {
 			warnings = append(warnings, fmt.Sprintf("providerspec.MemoryGiB %d is less than the minimum value %d", providerSpec.MemoryGiB, val.minMemoryGiB))
 		}
 
-		processor, err := getPowerVSProcessorValue(providerSpec.Processors)
-		if err != nil {
-			errs = append(errs, field.InternalError(parentPath.Child("processor"), fmt.Errorf("error while getting processor vlaue %w", err)))
-			return warnings, errs
-		} else {
+		if err == nil && processor >= 0 {
 			if processor > val.maxProcessor {
 				errs = append(errs, field.Invalid(parentPath.Child("processor"), processor, fmt.Sprintf("for %s systemtype the maximum supported processor value is %f", providerSpec.SystemType, val.maxProcessor)))
+			} else if providerSpec.ProcessorType == machinev1.PowerVSProcessorTypeDedicated && processor < val.minProcessorDedicated {
+				warnings = append(warnings, fmt.Sprintf("providerspec.Processor %f is less than the minimum value %f for providerSpec.ProcessorType: %s", processor, val.minProcessorDedicated, providerSpec.ProcessorType))
+			} else if processor < val.minProcessorSharedCapped {
+				warnings = append(warnings, fmt.Sprintf("providerspec.Processor %f is less than the minimum value %f for providerSpec.ProcessorType: %s", processor, val.minProcessorSharedCapped, providerSpec.ProcessorType))
 			}
-		}
-		if processor < 0 {
-			errs = append(errs, field.Invalid(parentPath.Child("processor"), processor, "processor value cannot be negative"))
-		} else if providerSpec.ProcessorType == machinev1.PowerVSProcessorTypeDedicated && processor < val.minProcessorDedicated {
-			warnings = append(warnings, fmt.Sprintf("providerspec.Processor %f is less than the minimum value %f for providerSpec.ProcessorType: %s", processor, val.minProcessorDedicated, providerSpec.ProcessorType))
-		} else if processor < val.minProcessorSharedCapped {
-			warnings = append(warnings, fmt.Sprintf("providerspec.Processor %f is less than the minimum value %f for providerSpec.ProcessorType: %s", processor, val.minProcessorSharedCapped, providerSpec.ProcessorType))
 		}
 	}
 	return warnings, errs

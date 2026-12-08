@@ -6325,6 +6325,26 @@ func TestValidatePowerVSProviderSpec(t *testing.T) {
 			expectedError: "providerSpec.processor: Invalid value: -2: processor value cannot be negative",
 		},
 		{
+			testCase: "with negative memory value and an unknown system type",
+			modifySpec: func(p *machinev1.PowerVSMachineProviderConfig) {
+				p.SystemType = "testSystemType"
+				p.MemoryGiB = -32
+			},
+			expectedOk:       false,
+			expectedError:    "providerSpec.memoryGiB: Invalid value: -32: memory value cannot be negative",
+			expectedWarnings: []string{"providerSpec.SystemType: testSystemType is not known, Currently known system types are s922, e980 and e880"},
+		},
+		{
+			testCase: "with negative processor value and an unknown system type",
+			modifySpec: func(p *machinev1.PowerVSMachineProviderConfig) {
+				p.SystemType = "testSystemType"
+				p.Processors = intstr.FromInt(-2)
+			},
+			expectedOk:       false,
+			expectedError:    "providerSpec.processor: Invalid value: -2: processor value cannot be negative",
+			expectedWarnings: []string{"providerSpec.SystemType: testSystemType is not known, Currently known system types are s922, e980 and e880"},
+		},
+		{
 			testCase:      "with all required fields it succeeds",
 			expectedOk:    true,
 			expectedError: "",
