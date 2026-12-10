@@ -17,6 +17,7 @@ import (
 	e2eutil "github.com/openshift/machine-api-operator/test/e2e"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/util/rand"
 	"k8s.io/client-go/dynamic"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
@@ -198,8 +199,9 @@ func findFDUsedByCPMS(
 
 // createVAPTestMachineSet creates a zero-replica MachineSet whose template carries
 // region/zone labels matching the given failure domain. The MachineSet is named using
-// the cluster infra name + vapTestMachineSetSuffix. It clones the provider spec from
-// the first existing worker MachineSet.
+// the cluster infra name + vapTestMachineSetSuffix + a random suffix, so that the three
+// call sites in this file never race on a shared name regardless of test execution order.
+// It clones the provider spec from the first existing worker MachineSet.
 func createVAPTestMachineSet(
 	ctx context.Context,
 	cfg *rest.Config,
@@ -217,7 +219,7 @@ func createVAPTestMachineSet(
 
 	clonedProvider := machineSets.Items[0].Spec.Template.Spec.ProviderSpec.Value
 
-	msName := infra.Status.InfrastructureName + vapTestMachineSetSuffix
+	msName := infra.Status.InfrastructureName + vapTestMachineSetSuffix + "-" + rand.String(5)
 
 	replicas := int32(0)
 	ms := &machinev1beta1.MachineSet{
@@ -300,7 +302,7 @@ func waitForInfraUpdateToSucceed(ctx context.Context, cc *configclient.ConfigV1C
 }
 
 var _ = Describe(
-	"[sig-cluster-lifecycle][OCPFeatureGate:VSphereMultiVCenterDay2][platform:vsphere] vSphere failure domain ValidatingAdmissionPolicies",
+	"[sig-cluster-lifecycle][OCPFeatureGate:VSphereMultiVCenterDay2][platform:vsphere][Serial] vSphere failure domain ValidatingAdmissionPolicies",
 	Label("Conformance"), Label("Serial"),
 	func() {
 		defer GinkgoRecover()
