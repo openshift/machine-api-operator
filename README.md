@@ -98,8 +98,8 @@ However you can run it in a vanilla Kubernetes cluster by precreating some asset
 
 - Create a `openshift-machine-api` namespace
 - Create a [CRD Status definition](config/0000_00_cluster-version-operator_01_clusteroperator.crd.yaml)
-- Create a [CRD Machine definition](install/0000_30_machine-api-operator_02_machine.crd.yaml)
-- Create a [CRD MachineSet definition](install/0000_30_machine-api-operator_03_machineset.crd.yaml)
+- Create a [CRD Machine definition](vendor/github.com/openshift/api/machine/v1beta1/zz_generated.crd-manifests/0000_10_machine-api_01_machines-Default.crd.yaml)
+- Create a [CRD MachineSet definition](vendor/github.com/openshift/api/machine/v1beta1/zz_generated.crd-manifests/0000_10_machine-api_01_machinesets-Default.crd.yaml)
 - Create a [Installer config](config/kubemark-config-infra.yaml)
 - Then you can run it as a [deployment](install/0000_30_machine-api-operator_11_deployment.yaml)
 - You should then be able to deploy a [machineSet](config/machineset.yaml) object

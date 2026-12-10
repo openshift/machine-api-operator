@@ -12,7 +12,7 @@ make lint           # Run golangci-lint
 make fmt            # Format code
 make vet            # Run go vet
 make check          # Run all validations (lint, fmt, vet, test)
-make crds-sync      # Sync CRDs from vendored openshift/api
+make verify-crds-sync # Verify install/ does not ship the machine.openshift.io CRDs
 ```
 
 ### Running Locally
@@ -54,7 +54,8 @@ The Machine API Operator (MAO) manages the lifecycle of Machine resources in Ope
 - Uses controller-runtime from sigs.k8s.io
 - Vendored dependencies (`go mod vendor`, use `GOFLAGS=-mod=vendor`)
 - Feature gates controlled via OpenShift's featuregates mechanism
-- When bumping `github.com/openshift/api`, run `make crds-sync` to sync CRDs from `/vendor` to `/install` (CVO deploys from there)
+- The Machine, MachineSet and MachineHealthCheck CRDs are delivered in the release payload by openshift/api (`payload-manifests/crds`), not from `/install`; `make verify-crds-sync` fails if a `machine.openshift.io` CRD is added to `/install`
+- envtest suites load these CRDs from the vendored `github.com/openshift/api/machine/v1beta1/zz_generated.crd-manifests` (kept vendored by `tools.go`)
 
 ## Testing
 
