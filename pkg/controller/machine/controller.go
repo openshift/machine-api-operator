@@ -304,7 +304,7 @@ func (r *ReconcileMachine) Reconcile(ctx context.Context, request reconcile.Requ
 		instanceExists, err := r.actuator.Exists(ctx, m)
 		if err != nil {
 			klog.Errorf("%v: failed to check if machine exists: %v", machineName, err)
-			return reconcile.Result{}, err
+			return delayIfRequeueAfterError(err)
 		}
 
 		if instanceExists {
@@ -339,6 +339,14 @@ func (r *ReconcileMachine) Reconcile(ctx context.Context, request reconcile.Requ
 	instanceExists, err := r.actuator.Exists(ctx, m)
 	if err != nil {
 		klog.Errorf("%v: failed to check if machine exists: %v", machineName, err)
+
+		// Skip patching the InstanceExists condition on a RequeueAfterError:
+		// the Machine watch does not filter out status-only updates, so
+		// writing a changing requeue duration into status triggers an
+		// immediate re-enqueue and bypasses RequeueAfter.
+		if res, requeueErr := delayIfRequeueAfterError(err); requeueErr == nil {
+			return res, nil
+		}
 
 		conditions.Set(m, conditions.UnknownCondition(
 			machinev1.InstanceExistsCondition,
