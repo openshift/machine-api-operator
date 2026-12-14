@@ -6268,6 +6268,14 @@ func TestValidatePowerVSProviderSpec(t *testing.T) {
 			expectedWarnings: []string{"providerspec.MemoryGiB 30 is less than the minimum value 32"},
 		},
 		{
+			testCase: "with memory equal to zero",
+			modifySpec: func(p *machinev1.PowerVSMachineProviderConfig) {
+				p.MemoryGiB = 0
+			},
+			expectedOk:       true,
+			expectedWarnings: []string{"providerspec.MemoryGiB 0 is less than the minimum value 32"},
+		},
+		{
 			testCase: "with negative memory value",
 			modifySpec: func(p *machinev1.PowerVSMachineProviderConfig) {
 				p.MemoryGiB = -10

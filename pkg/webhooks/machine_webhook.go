@@ -2482,7 +2482,7 @@ func validateMachineConfigurations(providerSpec *machinev1.PowerVSMachineProvide
 	} else {
 		if providerSpec.MemoryGiB > val.maxMemoryGiB {
 			errs = append(errs, field.Invalid(parentPath.Child("memoryGiB"), providerSpec.MemoryGiB, fmt.Sprintf("for %s systemtype the maximum supported memory value is %d", providerSpec.SystemType, val.maxMemoryGiB)))
-		} else if providerSpec.MemoryGiB > 0 && providerSpec.MemoryGiB < val.minMemoryGiB {
+		} else if providerSpec.MemoryGiB >= 0 && providerSpec.MemoryGiB < val.minMemoryGiB {
 			warnings = append(warnings, fmt.Sprintf("providerspec.MemoryGiB %d is less than the minimum value %d", providerSpec.MemoryGiB, val.minMemoryGiB))
 		}
 
