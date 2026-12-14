@@ -45,6 +45,7 @@ var (
 )
 
 func TestReconcileRequest(t *testing.T) {
+	requeueAfter10s := 10 * time.Second
 	machineNoPhase := machinev1.Machine{
 		TypeMeta: metav1.TypeMeta{
 			APIVersion: "machine.openshift.io/v1beta1",
@@ -363,14 +364,15 @@ func TestReconcileRequest(t *testing.T) {
 	}
 
 	type expected struct {
-		createCallCount int64
-		existCallCount  int64
-		updateCallCount int64
-		deleteCallCount int64
-		result          reconcile.Result
-		error           bool
-		phase           string
-		errorMessage    *string
+		createCallCount                 int64
+		existCallCount                  int64
+		updateCallCount                 int64
+		deleteCallCount                 int64
+		result                          reconcile.Result
+		error                           bool
+		phase                           string
+		errorMessage                    *string
+		expectNoInstanceExistsCondition bool
 	}
 	testCases := []struct {
 		request           reconcile.Request
@@ -573,6 +575,35 @@ func TestReconcileRequest(t *testing.T) {
 				errorMessage:    ptr.To("actuator update error"),
 			},
 		},
+		{
+			request:     reconcile.Request{NamespacedName: types.NamespacedName{Name: machineRunning.Name, Namespace: machineRunning.Namespace}},
+			existsValue: false,
+			existsErr:   &RequeueAfterError{RequeueAfter: requeueAfter10s},
+			expected: expected{
+				createCallCount:                 0,
+				existCallCount:                  1,
+				updateCallCount:                 0,
+				deleteCallCount:                 0,
+				result:                          reconcile.Result{Requeue: true, RequeueAfter: requeueAfter10s},
+				error:                           false,
+				phase:                           "",
+				expectNoInstanceExistsCondition: true,
+			},
+		},
+		{
+			request:     reconcile.Request{NamespacedName: types.NamespacedName{Name: machineDeletingAlreadyDrained.Name, Namespace: machineDeletingAlreadyDrained.Namespace}},
+			existsValue: false,
+			existsErr:   &RequeueAfterError{RequeueAfter: requeueAfter10s},
+			expected: expected{
+				createCallCount: 0,
+				existCallCount:  1,
+				updateCallCount: 0,
+				deleteCallCount: 1,
+				result:          reconcile.Result{Requeue: true, RequeueAfter: requeueAfter10s},
+				error:           false,
+				phase:           machinev1.PhaseDeleting,
+			},
+		},
 	}
 
 	for _, tc := range testCases {
@@ -649,6 +680,13 @@ func TestReconcileRequest(t *testing.T) {
 					t.Errorf("Case %s. Expected errorMessage %q, got nil", tc.request.Name, *tc.expected.errorMessage)
 				} else if *machine.Status.ErrorMessage != *tc.expected.errorMessage {
 					t.Errorf("Case %s. Got errorMessage: %q, expected: %q", tc.request.Name, *machine.Status.ErrorMessage, *tc.expected.errorMessage)
+				}
+			}
+			if tc.expected.expectNoInstanceExistsCondition {
+				for _, cond := range machine.Status.Conditions {
+					if cond.Type == machinev1.InstanceExistsCondition {
+						t.Errorf("Case %s. Expected no %q condition to be set, got: %+v", tc.request.Name, machinev1.InstanceExistsCondition, cond)
+					}
 				}
 			}
 		})
