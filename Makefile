@@ -139,13 +139,9 @@ goimports: ## Go fmt your code
 vet: ## Apply go vet to all go files
 	$(DOCKER_CMD) hack/go-vet.sh ./pkg/... ./cmd/...
 
-.PHONY: crds-sync
-crds-sync: ## Sync crds in install with the ones in the vendored oc/api
-	$(DOCKER_CMD) hack/crds-sync.sh .
-
 .PHONY: verify-crds-sync
-verify-crds-sync: ## Verify that the crds in install and the ones in vendored oc/api are in sync
-	$(DOCKER_CMD) hack/crds-sync.sh . && hack/verify-diff.sh .
+verify-crds-sync: ## Verify that install does not ship the machine.openshift.io CRDs, which are delivered by openshift/api
+	$(DOCKER_CMD) hack/verify-no-payload-crds.sh .
 
 .PHONY: help
 help:

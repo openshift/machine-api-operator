@@ -12,7 +12,9 @@ Namely:
 - `machine-api-operator-images` ConfigMap - is injected with provider images, used by MAO to deploy cloud-provider specific code.
 - CredentialsRequests - granular request for cloud credentials, fulfilled by the [cloud-credential-operator](https://github.com/openshift/cloud-credential-operator)
 - ImageStreams for the ConfigMap with provider image mapping - a set of plain DockerImages, injected into OCP release payload.
-- Alerts, Metrics, CRDs, RBAC, and Services are deployed from the "/install" directory.
+- Alerts, Metrics, RBAC, and Services are deployed from the "/install" directory.
+
+The Machine, MachineSet and MachineHealthCheck CustomResourceDefinitions are not part of the "/install" directory: they are delivered in the release payload by openshift/api (`payload-manifests/crds`).
 
 ### Upgrade
 
@@ -26,7 +28,7 @@ A newly deployed version of MAO Deployment is responsible for installing/upgradi
 
 ### Maintaining
 
-MAO hosts CustomResourceDefinitions and controllers, responsible for serving each of the following resources.
+MAO hosts the controllers responsible for serving each of the following resources. Their CustomResourceDefinitions are delivered by openshift/api.
 - Machines
 - MachineSets
 - MachineHealthChecks
