@@ -190,7 +190,7 @@ func TestMachineSetCreation(t *testing.T) {
 			disconnected: true,
 		},
 		{
-			name:         "with Azure and ipForwarding Enabled",
+			name:         "with Azure and ipForwarding AllowAllAddresses",
 			platformType: osconfigv1.AzurePlatformType,
 			clusterID:    "azure-cluster",
 			providerSpecValue: &runtime.RawExtension{
@@ -198,13 +198,13 @@ func TestMachineSetCreation(t *testing.T) {
 					OSDisk: machinev1beta1.OSDisk{
 						DiskSizeGB: 128,
 					},
-					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled),
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses),
 				},
 			},
-			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled)),
+			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)),
 		},
 		{
-			name:         "with Azure and ipForwarding Disabled",
+			name:         "with Azure and ipForwarding InterfaceAddressesOnly",
 			platformType: osconfigv1.AzurePlatformType,
 			clusterID:    "azure-cluster",
 			providerSpecValue: &runtime.RawExtension{
@@ -212,10 +212,10 @@ func TestMachineSetCreation(t *testing.T) {
 					OSDisk: machinev1beta1.OSDisk{
 						DiskSizeGB: 128,
 					},
-					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicyDisabled),
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingInterfaceAddressesOnly),
 				},
 			},
-			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingPolicyDisabled)),
+			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingInterfaceAddressesOnly)),
 		},
 		{
 			name:         "with Azure and ipForwarding omitted",
@@ -239,10 +239,10 @@ func TestMachineSetCreation(t *testing.T) {
 					OSDisk: machinev1beta1.OSDisk{
 						DiskSizeGB: 128,
 					},
-					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicy("Foo")),
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwarding("Foo")),
 				},
 			},
-			expectedError: "providerSpec.ipForwarding: Invalid value: \"Foo\": ipForwarding can be only Enabled, Disabled or omitted",
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"Foo\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			name:              "with GCP and a nil provider spec value",
@@ -912,7 +912,7 @@ func TestMachineSetUpdate(t *testing.T) {
 			expectedError: "",
 		},
 		{
-			name:         "with an Azure ProviderSpec, setting ipForwarding to Enabled",
+			name:         "with an Azure ProviderSpec, setting ipForwarding to AllowAllAddresses",
 			platformType: osconfigv1.AzurePlatformType,
 			clusterID:    azureClusterID,
 			baseProviderSpecValue: &runtime.RawExtension{
@@ -920,12 +920,12 @@ func TestMachineSetUpdate(t *testing.T) {
 			},
 			updatedProviderSpecValue: func() *runtime.RawExtension {
 				object := defaultAzureProviderSpec.DeepCopy()
-				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled)
+				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)
 				return &runtime.RawExtension{
 					Object: object,
 				}
 			},
-			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled)),
+			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)),
 		},
 		{
 			name:         "with an Azure ProviderSpec, removing ipForwarding",
@@ -933,7 +933,7 @@ func TestMachineSetUpdate(t *testing.T) {
 			clusterID:    azureClusterID,
 			baseProviderSpecValue: func() *runtime.RawExtension {
 				object := defaultAzureProviderSpec.DeepCopy()
-				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled)
+				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)
 				return &runtime.RawExtension{
 					Object: object,
 				}
@@ -946,7 +946,7 @@ func TestMachineSetUpdate(t *testing.T) {
 			expectProviderSpec: azureIPForwardingIs(nil),
 		},
 		{
-			name:         "with an Azure ProviderSpec, setting an unsupported ipForwarding value",
+			name:         "with an Azure ProviderSpec, setting the unsupported ipForwarding value Disabled",
 			platformType: osconfigv1.AzurePlatformType,
 			clusterID:    azureClusterID,
 			baseProviderSpecValue: &runtime.RawExtension{
@@ -954,12 +954,12 @@ func TestMachineSetUpdate(t *testing.T) {
 			},
 			updatedProviderSpecValue: func() *runtime.RawExtension {
 				object := defaultAzureProviderSpec.DeepCopy()
-				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicy("enabled"))
+				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding("Disabled"))
 				return &runtime.RawExtension{
 					Object: object,
 				}
 			},
-			expectedError: "providerSpec.ipForwarding: Invalid value: \"enabled\": ipForwarding can be only Enabled, Disabled or omitted",
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"Disabled\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			name:         "with an Azure ProviderSpec, removing the vm size",

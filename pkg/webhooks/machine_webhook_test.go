@@ -1721,7 +1721,7 @@ func TestMachineCreation(t *testing.T) {
 				" can be only %s, %s or omitted", machinev1beta1.AzureUltraSSDCapabilityEnabled, machinev1beta1.AzureUltraSSDCapabilityDisabled),
 		},
 		{
-			name:         "with Azure and ipForwarding Enabled",
+			name:         "with Azure and ipForwarding AllowAllAddresses",
 			platformType: osconfigv1.AzurePlatformType,
 			clusterID:    "azure-cluster",
 			providerSpecValue: &kruntime.RawExtension{
@@ -1729,13 +1729,13 @@ func TestMachineCreation(t *testing.T) {
 					OSDisk: machinev1beta1.OSDisk{
 						DiskSizeGB: 128,
 					},
-					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled),
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses),
 				},
 			},
-			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled)),
+			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)),
 		},
 		{
-			name:         "with Azure and ipForwarding Disabled",
+			name:         "with Azure and ipForwarding InterfaceAddressesOnly",
 			platformType: osconfigv1.AzurePlatformType,
 			clusterID:    "azure-cluster",
 			providerSpecValue: &kruntime.RawExtension{
@@ -1743,10 +1743,10 @@ func TestMachineCreation(t *testing.T) {
 					OSDisk: machinev1beta1.OSDisk{
 						DiskSizeGB: 128,
 					},
-					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicyDisabled),
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingInterfaceAddressesOnly),
 				},
 			},
-			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingPolicyDisabled)),
+			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingInterfaceAddressesOnly)),
 		},
 		{
 			name:         "with Azure and ipForwarding omitted",
@@ -1770,11 +1770,26 @@ func TestMachineCreation(t *testing.T) {
 					OSDisk: machinev1beta1.OSDisk{
 						DiskSizeGB: 128,
 					},
-					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicy("Foo")),
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwarding("Foo")),
 				},
 			},
 			expectedError: fmt.Sprintf("providerSpec.ipForwarding: Invalid value: \"Foo\": ipForwarding"+
-				" can be only %s, %s or omitted", machinev1beta1.AzureIPForwardingPolicyEnabled, machinev1beta1.AzureIPForwardingPolicyDisabled),
+				" can be only %s, %s or omitted", machinev1beta1.AzureIPForwardingInterfaceAddressesOnly, machinev1beta1.AzureIPForwardingAllowAllAddresses),
+		},
+		{
+			name:         "with Azure and ipForwarding with the unsupported value Enabled",
+			platformType: osconfigv1.AzurePlatformType,
+			clusterID:    "azure-cluster",
+			providerSpecValue: &kruntime.RawExtension{
+				Object: &machinev1beta1.AzureMachineProviderSpec{
+					OSDisk: machinev1beta1.OSDisk{
+						DiskSizeGB: 128,
+					},
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwarding("Enabled")),
+				},
+			},
+			expectedError: fmt.Sprintf("providerSpec.ipForwarding: Invalid value: \"Enabled\": ipForwarding"+
+				" can be only %s, %s or omitted", machinev1beta1.AzureIPForwardingInterfaceAddressesOnly, machinev1beta1.AzureIPForwardingAllowAllAddresses),
 		},
 		{
 			name:         "with Azure and ipForwarding with a boolean value",
@@ -1784,7 +1799,7 @@ func TestMachineCreation(t *testing.T) {
 				Raw: []byte(`{"osDisk":{"diskSizeGB":128},"ipForwarding":true}`),
 			},
 			expectedError: fmt.Sprintf("providerSpec.ipForwarding: Invalid value: \"true\": ipForwarding"+
-				" can be only %s, %s or omitted", machinev1beta1.AzureIPForwardingPolicyEnabled, machinev1beta1.AzureIPForwardingPolicyDisabled),
+				" can be only %s, %s or omitted", machinev1beta1.AzureIPForwardingInterfaceAddressesOnly, machinev1beta1.AzureIPForwardingAllowAllAddresses),
 		},
 		{
 			name:         "with Azure and deletionPolicy with wrong value",
@@ -4293,16 +4308,16 @@ func TestValidateAzureProviderSpec(t *testing.T) {
 			expectedWarnings: []string{"providerSpec.value: Unsupported value: \"randomField-1\": Unknown field (randomField-1) will be ignored"},
 		},
 		{
-			testCase: "with ipForwarding Enabled it succeeds",
+			testCase: "with ipForwarding AllowAllAddresses it succeeds",
 			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
-				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled)
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)
 			},
 			expectedOk: true,
 		},
 		{
-			testCase: "with ipForwarding Disabled it succeeds",
+			testCase: "with ipForwarding InterfaceAddressesOnly it succeeds",
 			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
-				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicyDisabled)
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingInterfaceAddressesOnly)
 			},
 			expectedOk: true,
 		},
@@ -4316,41 +4331,65 @@ func TestValidateAzureProviderSpec(t *testing.T) {
 		{
 			testCase: "with an unsupported ipForwarding value it fails",
 			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
-				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicy("Foo"))
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding("Foo"))
 			},
 			expectedOk:    false,
-			expectedError: "providerSpec.ipForwarding: Invalid value: \"Foo\": ipForwarding can be only Enabled, Disabled or omitted",
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"Foo\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
+		},
+		{
+			testCase: "with the unsupported ipForwarding value Enabled it fails",
+			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding("Enabled"))
+			},
+			expectedOk:    false,
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"Enabled\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
+		},
+		{
+			testCase: "with the unsupported ipForwarding value Disabled it fails",
+			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding("Disabled"))
+			},
+			expectedOk:    false,
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"Disabled\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			testCase: "with a lower case ipForwarding value it fails",
 			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
-				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicy("enabled"))
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding("allowalladdresses"))
 			},
 			expectedOk:    false,
-			expectedError: "providerSpec.ipForwarding: Invalid value: \"enabled\": ipForwarding can be only Enabled, Disabled or omitted",
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"allowalladdresses\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			testCase: "with an upper case ipForwarding value it fails",
 			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
-				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicy("ENABLED"))
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding("ALLOWALLADDRESSES"))
 			},
 			expectedOk:    false,
-			expectedError: "providerSpec.ipForwarding: Invalid value: \"ENABLED\": ipForwarding can be only Enabled, Disabled or omitted",
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"ALLOWALLADDRESSES\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
+		},
+		{
+			testCase: "with a lower camel case ipForwarding value it fails",
+			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding("allowAllAddresses"))
+			},
+			expectedOk:    false,
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"allowAllAddresses\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			testCase: "with an empty ipForwarding value it fails",
 			modifySpec: func(p *machinev1beta1.AzureMachineProviderSpec) {
-				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingPolicy(""))
+				p.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding(""))
 			},
 			expectedOk:    false,
-			expectedError: "providerSpec.ipForwarding: Invalid value: \"\": ipForwarding can be only Enabled, Disabled or omitted",
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			// The providerSpec decoder converts a boolean into the string "true" for the string typed field.
 			testCase:         "with a boolean ipForwarding value it fails",
 			overrideRawBytes: []byte(`{"kind":"AzureMachineProviderSpec","apiVersion":"machine.openshift.io/v1beta1","userDataSecret":{"name":"name"},"credentialsSecret":{"name":"name","namespace":"azure-validation-test"},"vmSize":"vmSize","image":{"resourceID":"resourceID"},"osDisk":{"diskSizeGB":1},"ipForwarding":true}`),
 			expectedOk:       false,
-			expectedError:    "providerSpec.ipForwarding: Invalid value: \"true\": ipForwarding can be only Enabled, Disabled or omitted",
+			expectedError:    "providerSpec.ipForwarding: Invalid value: \"true\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			testCase:         "with the unsupported enableIPForwarding field it warns that the field is ignored",
@@ -4606,7 +4645,7 @@ func TestDefaultAzureProviderSpec(t *testing.T) {
 
 // expectAzureIPForwarding asserts on a serialized Azure providerSpec. When expected is nil the ipForwarding
 // key must be absent, so it is neither null nor a materialized default. Otherwise it must hold the expected value.
-func expectAzureIPForwarding(g Gomega, raw []byte, expected *machinev1beta1.AzureIPForwardingPolicy) {
+func expectAzureIPForwarding(g Gomega, raw []byte, expected *machinev1beta1.AzureIPForwarding) {
 	var fields map[string]interface{}
 	g.ExpectWithOffset(1, json.Unmarshal(raw, &fields)).To(Succeed())
 	if expected == nil {
@@ -4617,7 +4656,7 @@ func expectAzureIPForwarding(g Gomega, raw []byte, expected *machinev1beta1.Azur
 }
 
 // azureIPForwardingIs returns a providerSpec expectation that calls expectAzureIPForwarding.
-func azureIPForwardingIs(expected *machinev1beta1.AzureIPForwardingPolicy) func(g Gomega, raw []byte) {
+func azureIPForwardingIs(expected *machinev1beta1.AzureIPForwarding) func(g Gomega, raw []byte) {
 	return func(g Gomega, raw []byte) {
 		expectAzureIPForwarding(g, raw, expected)
 	}
@@ -4629,17 +4668,17 @@ func TestDefaultAzureProviderSpecIPForwarding(t *testing.T) {
 	testCases := []struct {
 		name                 string
 		rawProviderSpec      string
-		expectedIPForwarding *machinev1beta1.AzureIPForwardingPolicy
+		expectedIPForwarding *machinev1beta1.AzureIPForwarding
 	}{
 		{
-			name:                 "keeps Enabled",
-			rawProviderSpec:      `{"ipForwarding":"Enabled"}`,
-			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicyEnabled),
+			name:                 "keeps AllowAllAddresses",
+			rawProviderSpec:      `{"ipForwarding":"AllowAllAddresses"}`,
+			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses),
 		},
 		{
-			name:                 "keeps Disabled",
-			rawProviderSpec:      `{"ipForwarding":"Disabled"}`,
-			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicyDisabled),
+			name:                 "keeps InterfaceAddressesOnly",
+			rawProviderSpec:      `{"ipForwarding":"InterfaceAddressesOnly"}`,
+			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwardingInterfaceAddressesOnly),
 		},
 		{
 			name:            "does not write a value when the field is omitted",
@@ -4653,13 +4692,18 @@ func TestDefaultAzureProviderSpecIPForwarding(t *testing.T) {
 			// The defaulting webhook does not reject values, the validating webhook does.
 			name:                 "keeps an unsupported value for validation to reject",
 			rawProviderSpec:      `{"ipForwarding":"Foo"}`,
-			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicy("Foo")),
+			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwarding("Foo")),
+		},
+		{
+			name:                 "keeps the unsupported value Enabled for validation to reject",
+			rawProviderSpec:      `{"ipForwarding":"Enabled"}`,
+			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwarding("Enabled")),
 		},
 		{
 			// The providerSpec decoder converts a boolean into the string "true" for the string typed field.
 			name:                 "keeps a boolean value as an unsupported string for validation to reject",
 			rawProviderSpec:      `{"ipForwarding":true}`,
-			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwardingPolicy("true")),
+			expectedIPForwarding: ptr.To(machinev1beta1.AzureIPForwarding("true")),
 		},
 		{
 			name:            "drops the unsupported enableIPForwarding field",

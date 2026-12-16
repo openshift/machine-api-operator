@@ -1233,11 +1233,11 @@ func validateAzure(m *machinev1beta1.Machine, config *admissionConfig) (bool, []
 
 	if providerSpec.IPForwarding != nil {
 		switch *providerSpec.IPForwarding {
-		case machinev1beta1.AzureIPForwardingPolicyEnabled, machinev1beta1.AzureIPForwardingPolicyDisabled:
+		case machinev1beta1.AzureIPForwardingInterfaceAddressesOnly, machinev1beta1.AzureIPForwardingAllowAllAddresses:
 			// Valid scenarios, do nothing
 		default:
 			errs = append(errs, field.Invalid(field.NewPath("providerSpec", "ipForwarding"), *providerSpec.IPForwarding,
-				fmt.Sprintf("ipForwarding can be only %s, %s or omitted", machinev1beta1.AzureIPForwardingPolicyEnabled, machinev1beta1.AzureIPForwardingPolicyDisabled)))
+				fmt.Sprintf("ipForwarding can be only %s, %s or omitted", machinev1beta1.AzureIPForwardingInterfaceAddressesOnly, machinev1beta1.AzureIPForwardingAllowAllAddresses)))
 		}
 	}
 
