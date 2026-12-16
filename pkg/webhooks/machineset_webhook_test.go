@@ -19,6 +19,7 @@ import (
 	"k8s.io/client-go/rest"
 	"k8s.io/utils/ptr"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/config"
 	"sigs.k8s.io/controller-runtime/pkg/manager"
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
@@ -98,6 +99,8 @@ func TestMachineSetCreation(t *testing.T) {
 		expectedError     string
 		disconnected      bool
 		providerSpecValue *runtime.RawExtension
+		// expectProviderSpec, when set, is called with the stored template providerSpec of a successfully created MachineSet.
+		expectProviderSpec func(g Gomega, raw []byte)
 	}{
 		{
 			name:              "with AWS and a nil provider spec value",
@@ -185,6 +188,61 @@ func TestMachineSetCreation(t *testing.T) {
 				},
 			},
 			disconnected: true,
+		},
+		{
+			name:         "with Azure and ipForwarding AllowAllAddresses",
+			platformType: osconfigv1.AzurePlatformType,
+			clusterID:    "azure-cluster",
+			providerSpecValue: &runtime.RawExtension{
+				Object: &machinev1beta1.AzureMachineProviderSpec{
+					OSDisk: machinev1beta1.OSDisk{
+						DiskSizeGB: 128,
+					},
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses),
+				},
+			},
+			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)),
+		},
+		{
+			name:         "with Azure and ipForwarding InterfaceAddressesOnly",
+			platformType: osconfigv1.AzurePlatformType,
+			clusterID:    "azure-cluster",
+			providerSpecValue: &runtime.RawExtension{
+				Object: &machinev1beta1.AzureMachineProviderSpec{
+					OSDisk: machinev1beta1.OSDisk{
+						DiskSizeGB: 128,
+					},
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwardingInterfaceAddressesOnly),
+				},
+			},
+			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingInterfaceAddressesOnly)),
+		},
+		{
+			name:         "with Azure and ipForwarding omitted",
+			platformType: osconfigv1.AzurePlatformType,
+			clusterID:    "azure-cluster",
+			providerSpecValue: &runtime.RawExtension{
+				Object: &machinev1beta1.AzureMachineProviderSpec{
+					OSDisk: machinev1beta1.OSDisk{
+						DiskSizeGB: 128,
+					},
+				},
+			},
+			expectProviderSpec: azureIPForwardingIs(nil),
+		},
+		{
+			name:         "with Azure and ipForwarding with wrong value",
+			platformType: osconfigv1.AzurePlatformType,
+			clusterID:    "azure-cluster",
+			providerSpecValue: &runtime.RawExtension{
+				Object: &machinev1beta1.AzureMachineProviderSpec{
+					OSDisk: machinev1beta1.OSDisk{
+						DiskSizeGB: 128,
+					},
+					IPForwarding: ptr.To(machinev1beta1.AzureIPForwarding("Foo")),
+				},
+			},
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"Foo\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			name:              "with GCP and a nil provider spec value",
@@ -573,6 +631,11 @@ func TestMachineSetCreation(t *testing.T) {
 				gs.Expect(statusError.Status().Message).To(ContainSubstring(tc.expectedError))
 			} else {
 				gs.Expect(err).To(BeNil())
+				if tc.expectProviderSpec != nil {
+					gs.Expect(c.Get(ctx, client.ObjectKeyFromObject(ms), ms)).To(Succeed())
+					gs.Expect(ms.Spec.Template.Spec.ProviderSpec.Value).ToNot(BeNil())
+					tc.expectProviderSpec(gs, ms.Spec.Template.Spec.ProviderSpec.Value.Raw)
+				}
 			}
 		})
 	}
@@ -769,6 +832,8 @@ func TestMachineSetUpdate(t *testing.T) {
 		baseProviderSpecValue    *runtime.RawExtension
 		updatedProviderSpecValue func() *runtime.RawExtension
 		updateMachineSet         func(ms *machinev1beta1.MachineSet)
+		// expectProviderSpec, when set, is called with the stored template providerSpec after a successful update.
+		expectProviderSpec func(g Gomega, raw []byte)
 	}{
 		{
 			name:         "with a valid AWS ProviderSpec",
@@ -845,6 +910,56 @@ func TestMachineSetUpdate(t *testing.T) {
 				}
 			},
 			expectedError: "",
+		},
+		{
+			name:         "with an Azure ProviderSpec, setting ipForwarding to AllowAllAddresses",
+			platformType: osconfigv1.AzurePlatformType,
+			clusterID:    azureClusterID,
+			baseProviderSpecValue: &runtime.RawExtension{
+				Object: defaultAzureProviderSpec.DeepCopy(),
+			},
+			updatedProviderSpecValue: func() *runtime.RawExtension {
+				object := defaultAzureProviderSpec.DeepCopy()
+				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)
+				return &runtime.RawExtension{
+					Object: object,
+				}
+			},
+			expectProviderSpec: azureIPForwardingIs(ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)),
+		},
+		{
+			name:         "with an Azure ProviderSpec, removing ipForwarding",
+			platformType: osconfigv1.AzurePlatformType,
+			clusterID:    azureClusterID,
+			baseProviderSpecValue: func() *runtime.RawExtension {
+				object := defaultAzureProviderSpec.DeepCopy()
+				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwardingAllowAllAddresses)
+				return &runtime.RawExtension{
+					Object: object,
+				}
+			}(),
+			updatedProviderSpecValue: func() *runtime.RawExtension {
+				return &runtime.RawExtension{
+					Object: defaultAzureProviderSpec.DeepCopy(),
+				}
+			},
+			expectProviderSpec: azureIPForwardingIs(nil),
+		},
+		{
+			name:         "with an Azure ProviderSpec, setting the unsupported ipForwarding value Disabled",
+			platformType: osconfigv1.AzurePlatformType,
+			clusterID:    azureClusterID,
+			baseProviderSpecValue: &runtime.RawExtension{
+				Object: defaultAzureProviderSpec.DeepCopy(),
+			},
+			updatedProviderSpecValue: func() *runtime.RawExtension {
+				object := defaultAzureProviderSpec.DeepCopy()
+				object.IPForwarding = ptr.To(machinev1beta1.AzureIPForwarding("Disabled"))
+				return &runtime.RawExtension{
+					Object: object,
+				}
+			},
+			expectedError: "providerSpec.ipForwarding: Invalid value: \"Disabled\": ipForwarding can be only InterfaceAddressesOnly, AllowAllAddresses or omitted",
 		},
 		{
 			name:         "with an Azure ProviderSpec, removing the vm size",
@@ -1277,6 +1392,11 @@ func TestMachineSetUpdate(t *testing.T) {
 				gs.Expect(statusError.Status().Message).To(ContainSubstring(tc.expectedError))
 			} else {
 				gs.Expect(err).To(BeNil())
+				if tc.expectProviderSpec != nil {
+					gs.Expect(c.Get(ctx, client.ObjectKeyFromObject(ms), ms)).To(Succeed())
+					gs.Expect(ms.Spec.Template.Spec.ProviderSpec.Value).ToNot(BeNil())
+					tc.expectProviderSpec(gs, ms.Spec.Template.Spec.ProviderSpec.Value.Raw)
+				}
 			}
 		})
 	}
