@@ -1231,6 +1231,16 @@ func validateAzure(m *machinev1beta1.Machine, config *admissionConfig) (bool, []
 			fmt.Sprintf("ultraSSDCapability can be only %s, %s or omitted", machinev1beta1.AzureUltraSSDCapabilityEnabled, machinev1beta1.AzureUltraSSDCapabilityDisabled)))
 	}
 
+	if providerSpec.IPForwarding != nil {
+		switch *providerSpec.IPForwarding {
+		case machinev1beta1.AzureIPForwardingPolicyEnabled, machinev1beta1.AzureIPForwardingPolicyDisabled:
+			// Valid scenarios, do nothing
+		default:
+			errs = append(errs, field.Invalid(field.NewPath("providerSpec", "ipForwarding"), *providerSpec.IPForwarding,
+				fmt.Sprintf("ipForwarding can be only %s, %s or omitted", machinev1beta1.AzureIPForwardingPolicyEnabled, machinev1beta1.AzureIPForwardingPolicyDisabled)))
+		}
+	}
+
 	errs = append(errs, validateAzureSecurityProfile(m.Name, providerSpec, field.NewPath("providerSpec", "securityProfile"))...)
 
 	errs = append(errs, validateAzureDataDisks(m.Name, providerSpec, field.NewPath("providerSpec", "dataDisks"))...)
